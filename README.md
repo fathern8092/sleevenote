@@ -19,6 +19,8 @@ After the first direct searches miss, the background lookup asks the Worker for 
 
 If an identified album still has an unclear taste fit, the phone requests a background web search using its Japanese and Latin catalogue names. Terra compares cited album descriptions with the profile saved for the scan. The result and source links are kept in scan history. Opening an older unresolved scan triggers the same lookup using the current profile if none was stored. This uses the existing OpenAI key and incurs web-search and model usage.
 
+The **About this album** section requests a separate, cited paragraph about the recording in the background. It uses the album and artist names, including Japanese forms when available. Each saved scan retains its note and sources, and older scans request one when expanded. This also incurs OpenAI web-search and model usage.
+
 ## Existing checkout
 
 To deploy directly from this directory with Wrangler, run `npx wrangler deploy`, then `npx wrangler secret put OPENAI_API_KEY` and `npx wrangler secret put SCAN_TOKEN`. Enter each value at its prompt. The Worker rejects scans until both secrets are configured.
