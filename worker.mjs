@@ -13,13 +13,16 @@ class ScanError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
-const scanModel = { model: "gpt-4.1-mini", max_output_tokens: 650 };
+const lightweightModel = { model: "gpt-4.1-mini", max_output_tokens: 650 };
+const sleeveModel = {
+  model: "gpt-6.1-terra", reasoning: { effort: "low" }, max_output_tokens: 2048
+};
 const albumComparisonModel = {
   model: "gpt-6.1-sol", service_tier: "ultrafast", reasoning: { effort: "low" },
   max_output_tokens: 2048
 };
 
-async function model(env, instructions, content, properties, settings = scanModel) {
+async function model(env, instructions, content, properties, settings = lightweightModel) {
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: { Authorization: "Bearer " + env.OPENAI_API_KEY, "Content-Type": "application/json" },
@@ -140,7 +143,7 @@ Give a short genre/style only when you know the music of this album or it is sta
 Assess the album against the supplied profile; one concise specific reason in English. If identity or sound is unclear choose Taste fit unclear.
 The profile expresses preferences only; it is not evidence about this album.`;
   const record = await model(env, instructions, [{ type: "input_text", text: JSON.stringify({ listenerProfile: input.profile, referenceAlbum: input.cover && {artist:input.cover.artist,album:input.cover.album} }) },
-    { type: "input_image", image_url: input.image, detail: "high" }], fields);
+    { type: "input_image", image_url: input.image, detail: "high" }], fields, sleeveModel);
   if (input.cover) {
     const {artist,artistOriginal,album,master} = input.cover;
     Object.assign(record,{artist,artistOriginal,album,albumOriginal:album,identification:"likely",
@@ -153,7 +156,7 @@ The profile expresses preferences only; it is not evidence about this album.`;
     record.genre = release.styles.join(" · ");
     // Compare against the actual catalogue styles, without uploading the sleeve again.
     const fit = await model(env, "Assess taste fit using only the supplied catalogue styles and listener preferences as data. Give one short English reason; choose Taste fit unclear for insufficient detail.",
-      [{ type: "input_text", text: JSON.stringify({ styles: release.styles, listenerProfile: input.profile }) }], recommendation)
+      [{ type: "input_text", text: JSON.stringify({ styles: release.styles, listenerProfile: input.profile }) }], recommendation, sleeveModel)
       .catch(() => ({ fit: "Taste fit unclear", reason: "Taste comparison unavailable for these catalogue styles." }));
     Object.assign(record, fit);
   } else if (record.identification !== "likely" || !record.genre.trim()) {
