@@ -1,0 +1,10 @@
+{
+  "name": "sleevenote",
+  "private": true,
+  "cloudflare": {
+    "bindings": {
+      "OPENAI_API_KEY": { "description": "Paste a key from your funded [OpenAI API project](https://platform.openai.com/api-keys)." },
+      "SCAN_TOKEN": { "description": "Paste the private access code generated in Sleevenote's Connection settings." }
+    }
+  }
+}
