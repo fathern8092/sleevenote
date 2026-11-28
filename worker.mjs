@@ -13,13 +13,19 @@ class ScanError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
-async function model(env, instructions, content, properties) {
+const scanModel = { model: "gpt-4.1-mini", max_output_tokens: 650 };
+const albumComparisonModel = {
+  model: "gpt-6.1-sol", service_tier: "ultrafast", reasoning: { effort: "low" },
+  max_output_tokens: 2048
+};
+
+async function model(env, instructions, content, properties, settings = scanModel) {
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: { Authorization: "Bearer " + env.OPENAI_API_KEY, "Content-Type": "application/json" },
     signal: AbortSignal.timeout(35000),
     body: JSON.stringify({
-      model: "gpt-4.1-mini", store: false, max_output_tokens: 650,
+      ...settings, store: false,
       instructions, input: [{ role: "user", content }],
       text: { format: { type: "json_schema", name: "sleevenote", strict: true,
         schema: { type: "object", additionalProperties: false, properties, required: Object.keys(properties) } } }
@@ -181,7 +187,7 @@ async function albumMatch(request,env) {
     .map(c=>({id:String(c.id),title:c.title.slice(0,300),year:String(c.year || "").slice(0,4)}));
   if (!candidates.length) return {id:null};
   const result = await model(env,instructions + " Choose a candidate only if its artist/work AND recording identity are supported. Allow genuine translations, different romanisations and British/US spellings. A film name alone does not identify its soundtrack: distinguish the original film score from image albums, sound books, concerts, singles, arrangements, sequels or compilations. Treat a specific identification of the original soundtrack as evidence even if it is in the prose. If competing recordings remain plausible or no candidate fits, select none. Popularity or list position is never proof.",
-    [{type:"input_text",text:JSON.stringify({scan,candidates})}],{id:choice(["none",...new Set(candidates.map(c=>c.id))])});
+    [{type:"input_text",text:JSON.stringify({scan,candidates})}],{id:choice(["none",...new Set(candidates.map(c=>c.id))])},albumComparisonModel);
   return {id:result.id === "none" ? null : Number(result.id)};
 }
 
