@@ -21,10 +21,6 @@ If an identified album still has an unclear taste fit, the phone requests a back
 
 The **About this album** section requests a cited introduction to the artist, their musical scene and the place of the recording in their career in the background. It uses the album and artist names, including Japanese forms when available. Each saved scan retains its note and sources, and older scans refresh album-only notes when expanded. This also incurs OpenAI web-search and model usage.
 
-## Last.fm listeners
-
-Create a Last.fm API account and set its API key as the Cloudflare Worker secret `LASTFM_API_KEY`. Sleevenote checks album listener counts in the background, tries Japanese and Latin credits and saves successful counts for seven days. Last.fm requires its key owner to have Pro for album lookups from 1 December 2026.
-
 ## Existing checkout
 
 To deploy directly from this directory with Wrangler, run `npx wrangler deploy`, then `npx wrangler secret put OPENAI_API_KEY` and `npx wrangler secret put SCAN_TOKEN`. Enter each value at its prompt. The Worker rejects scans until both secrets are configured.

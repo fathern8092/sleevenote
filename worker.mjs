@@ -220,36 +220,6 @@ Prioritise the details a first-time listener needs over lists of credits, dates 
   return {...fit,sources:[...sources.values()]};
 }
 
-async function lastfmListeners(scan, env) {
-  if (!env.LASTFM_API_KEY) return {state:"unconfigured"};
-  const artists = [...new Set([scan.artistOriginal,scan.artist].filter(Boolean))];
-  const titles = [...new Set([scan.albumOriginal,scan.album].filter(Boolean))];
-  if (!artists.length || !titles.length) return {state:"unmatched"};
-  // Try both matched scripts before crossing them. Never sum aliases on Last.fm.
-  const tried = new Set();
-  for (const [artist,album] of [[artists[0],titles[0]],[artists.at(-1),titles.at(-1)],
-      [artists[0],titles.at(-1)],[artists.at(-1),titles[0]]]) {
-    const pair = JSON.stringify([artist,album]);
-    if (tried.has(pair)) continue;
-    tried.add(pair);
-    const url = new URL("https://ws.audioscrobbler.com/2.0/");
-    url.search = new URLSearchParams({method:"album.getInfo",artist,album,api_key:env.LASTFM_API_KEY,format:"json"});
-    const response = await fetch(url,{signal:AbortSignal.timeout(5000),redirect:"error"});
-    const result = await response.json();
-    if ([10,26].includes(Number(result.error))) return {state:"keyRejected"};
-    if (Number(result.error) === 6 && (response.ok || response.status === 400 || response.status === 404)) continue;
-    if (!response.ok || result.error || !result.album) throw new ScanError(503,"Last.fm lookup interrupted.");
-    const found = result.album;
-    if (typeof found.artist !== "string" || typeof found.name !== "string" ||
-        !artists.some(name => normal(name) === normal(found.artist)) ||
-        !titles.some(name => normal(name) === normal(found.name))) continue;
-    const count = Number(found.listeners);
-    if (!/^\d+$/.test(String(found.listeners)) || !Number.isSafeInteger(count)) throw new ScanError(503,"Last.fm returned no listener count.");
-    return {state:"found",count,url:"https://www.last.fm/music/" + encodeURIComponent(found.artist) + "/" + encodeURIComponent(found.name)};
-  }
-  return {state:"unmatched"};
-}
-
 async function albumMatch(request,env) {
   if (!request.headers.get("Content-Type")?.startsWith("application/json")) throw new ScanError(415,"Expected album details.");
   const reader = request.body?.getReader();
@@ -270,7 +240,6 @@ async function albumMatch(request,env) {
     if (typeof body?.scan?.[field] === "string") scan[field] = body.scan[field].trim().slice(0,field === "reason" ? 650 : 320);
   }
   if (!(scan.album || scan.albumOriginal || scan.sleeveClues || scan.reason)) throw new ScanError(400,"Missing album clues.");
-  if (body.stage === "listeners") return lastfmListeners(scan,env);
   if (body.stage === "taste" || body.stage === "about") return researchAlbum(scan,body.profile,env,body.stage === "about",body.discogs);
   const sleeve = body.sleeve;
   if (sleeve != null && (typeof sleeve !== "string" || sleeve.length > 44000 ||
