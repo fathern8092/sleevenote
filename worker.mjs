@@ -1,3 +1,5 @@
+import { normalizeShoppingList, ShoppingListError } from "./shopping.mjs";
+
 const origin = "https://fathern8092.github.io";
 const fitOptions = ["Strong match", "Worth a gamble", "Likely pass", "Taste fit unclear"];
 const string = { type: "string" };
@@ -294,10 +296,15 @@ export default {
     const path = new URL(request.url).pathname;
     if (request.headers.has("Origin") && request.headers.get("Origin") !== origin) return reply({ error: "Origin not allowed." }, 403);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
-    if (!["/scan","/game-scan","/album-match","/connection"].includes(path)) return reply({ error: "Unknown route." }, 404);
+    if (!["/scan","/game-scan","/album-match","/connection","/shopping-list/normalize"].includes(path)) return reply({ error: "Unknown route." }, 404);
     if (!env.OPENAI_API_KEY || !env.SCAN_TOKEN || env.SCAN_TOKEN.length < 24) return reply({ error: "Set OPENAI_API_KEY and a private SCAN_TOKEN of at least 24 characters in the Worker." }, 503);
     if (request.headers.get("Authorization") !== "Bearer " + env.SCAN_TOKEN) return reply({ error: "Access code rejected. Check it in Connection." }, 401);
-    if (path === "/connection" && request.method === "GET") return reply({ ready: true });
+    if (path === "/connection" && request.method === "GET") return reply({ ready: true, shoppingList: true });
+    if (path === "/shopping-list/normalize") {
+      if (request.method !== "POST") return reply({ error: "Method not allowed." }, 405);
+      try { return reply(await normalizeShoppingList(request, env)); }
+      catch (error) { return reply({ error: error instanceof ShoppingListError ? error.message : "AI could not finish this shopping list." }, error instanceof ShoppingListError ? error.status : 502); }
+    }
     if (path === "/album-match" && request.method === "POST") {
       try { return reply(await albumMatch(request,env)); }
       catch (error) { return reply({error:error instanceof ScanError ? error.message : "Album lookup interrupted."},error.status || 502); }

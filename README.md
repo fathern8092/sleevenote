@@ -21,6 +21,37 @@ After identification, Terra researches the exact recording’s sound, strengths,
 
 The **About this album** section requests a cited introduction to the artist, their musical scene and the place of the recording in their career in the background. It uses the album and artist names, including Japanese forms when available. Each saved scan retains its note and sources, and older scans refresh album-only notes when expanded. This also incurs OpenAI web-search and model usage.
 
+## Family Table ingredient matching
+
+The same Worker also serves Family Table through authenticated `POST /shopping-list/normalize`. It uses the existing `OPENAI_API_KEY` and `SCAN_TOKEN`; no new key or database is required. `GET /connection` continues to return `ready: true` and also advertises `shoppingList: true`.
+
+Family Table reads the Sleevenote connection already saved in the same browser. It sends only ingredient IDs, ingredient lines, parsed names and flags for optional, alternative or unparsed lines. The Worker permits the existing GitHub Pages origin and requires the private scanner access code before a paid request. Keep the OpenAI key and scanner code out of published source.
+
+The implementation lives in `shopping.mjs`. It uses `gpt-6-luna` through the Responses API with structured JSON, `reasoning: { effort: "none" }`, `store: false` and no tools. The model groups source IDs and copies a name from one of their source lines. The frontend validates the grouping and does all quantity arithmetic. Every source must appear exactly once; optional, alternative and `opaque` lines remain singleton groups. The parser marks unsupported quantity phrases as opaque so that, for example, an unparsed pint or dozen cannot lose its meaning through a renamed group. Invalid output, refusal, incomplete responses and network failures are reported without exposing credentials or raw upstream responses. The frontend keeps its immediately generated basic list on every AI failure.
+
+Requests are bounded to 64 KiB, 150 sources, 400 characters of text and 120 characters per non-empty name. There is one 35-second model call, with a bounded response and output-token limit. This route cannot select a different model, browse URLs or supply tools. Lists are not saved by the Worker.
+
+Request:
+
+```json
+{
+  "sources": [
+    {"id":"s1","text":"2 onions","name":"onions","optional":false,"alternative":false},
+    {"id":"s2","text":"2 onions, diced","name":"onions","optional":false,"alternative":false}
+  ]
+}
+```
+
+Response:
+
+```json
+{"groups":[{"name":"onions","sourceIds":["s1","s2"]}]}
+```
+
+The current production Worker is <https://sleevenote.thedosullivan.workers.dev>. Its deployment source is [fathern8092/sleevenote](https://github.com/fathern8092/sleevenote); pushes to that repository's `main` trigger Cloudflare Workers Builds. `mini-apps/sleevenote/worker/` is a reviewable mirror, not the deployment trigger. Keep the shopping module aligned in both locations and apply route changes without replacing unrelated scanner differences. Verify the deployment commit's **Workers Builds: sleevenote** check and the live authenticated route before releasing the Family Table frontend.
+
+Run `node --test shopping.test.mjs` from this directory. See [Family Table documentation](https://github.com/fathern8092/mini-apps/blob/main/recipes/README.md#shopping-lists) for the user flow, exports and the relationship between GitHub Pages, the shared cookbook API and this AI service.
+
 ## Existing checkout
 
 To deploy directly from this directory with Wrangler, run `npx wrangler deploy`, then `npx wrangler secret put OPENAI_API_KEY` and `npx wrangler secret put SCAN_TOKEN`. Enter each value at its prompt. The Worker rejects scans until both secrets are configured.
